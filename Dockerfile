@@ -5,11 +5,11 @@ COPY go.mod go.sum* ./
 RUN go mod download
  
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gateway ./cmd/gateway
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/bot ./cmd/bot
  
 FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=build /out/gateway /gateway
+COPY --from=build /out/bot /bot
 USER nonroot:nonroot
 EXPOSE 8080
-ENTRYPOINT ["/gateway"]
+ENTRYPOINT ["/bot"]
  

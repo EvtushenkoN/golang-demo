@@ -1,5 +1,5 @@
 package main
- 
+
 import (
 	"context"
 	"errors"
@@ -9,8 +9,11 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/EvtushenkoN/golang-demo/internal/config"
+	"github.com/EvtushenkoN/golang-demo/internal/httpapi"
 )
- 
+
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	if err := run(logger); err != nil {
@@ -18,30 +21,28 @@ func main() {
 		os.Exit(1)
 	}
 }
- 
+
 func run(logger *slog.Logger) error {
 	// Cancelled on Ctrl+C locally and on SIGTERM from Docker/Render.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
- 
-	// Render injects PORT; fall back to 8080 locally.
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+
+	cfg, err := config.Load() 
+	if err != nil {
+		return err
 	}
- 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok"))
+
+	router := httpapi.NewRouter(httpapi.Deps{ 
+		Logger: logger,
+		Secret: cfg.TGSecret,
 	})
- 
+
 	srv := &http.Server{
-		Addr:              ":" + port,
-		Handler:           mux,
+		Addr:              ":" + cfg.Port,
+		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
- 
+
 	errCh := make(chan error, 1)
 	go func() {
 		logger.Info("listening", "addr", srv.Addr)
@@ -50,15 +51,15 @@ func run(logger *slog.Logger) error {
 		}
 		close(errCh)
 	}()
- 
+
 	select {
 	case err := <-errCh:
-		return err // failed to start, e.g. port in use
+		return err 
 	case <-ctx.Done():
 	}
- 
+
 	logger.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout) // [3]
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
 }
