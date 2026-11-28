@@ -32,10 +32,7 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
-	router := httpapi.NewRouter(httpapi.Deps{ 
-		Logger: logger,
-		Secret: cfg.TGSecret,
-	})
+	router := httpapi.NewRouter(logger, cfg.TGSecret)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
