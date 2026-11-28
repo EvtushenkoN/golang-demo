@@ -22,7 +22,7 @@ func Load() (Config, error) {
 	var errs []error
 	cfg := Config{
 		Port:     getenv("PORT", "8080"),
-		TGSecret: os.Getenv("TG_SECRET"),
+		TGSecret: os.Getenv("bot_webhook_secret"),
 	}
 
 	if p, err := strconv.Atoi(cfg.Port); err != nil || p < 1 || p > 65535 {
@@ -30,7 +30,7 @@ func Load() (Config, error) {
 	}
 
 	if !secretRegex.MatchString(cfg.TGSecret) {
-		errs = append(errs, errors.New("TG_SECRET: required, 1-256 chars of A-Z a-z 0-9 _ -"))
+		errs = append(errs, errors.New("bot_webhook_secret: required, 1-256 chars of A-Z a-z 0-9 _ -"))
 	}
 
 	d, err := time.ParseDuration(getenv("SHUTDOWN_TIMEOUT", "10s"))
