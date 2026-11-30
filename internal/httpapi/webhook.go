@@ -1,19 +1,67 @@
-package httpapi
+package main
 
 import (
+	"context"
+	"errors"
+	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
-	"github.com/gin-gonic/gin"
+	"github.com/EvtushenkoN/golang-demo/internal/commands"
+	"github.com/EvtushenkoN/golang-demo/internal/config"
+	"github.com/EvtushenkoN/golang-demo/internal/httpapi"
+	"github.com/EvtushenkoN/golang-demo/internal/telegram"
 )
 
-func (h *handler) webhook(c *gin.Context) {
-	body, err := c.GetRawData()
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if err := run(logger); err != nil {
+		logger.Error("server stopped", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(logger *slog.Logger) error {
+	// Cancelled on Ctrl+C locally and on SIGTERM from Docker/Render.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	cfg, err := config.Load()
 	if err != nil {
-		h.logger.Warn("read body", "err", err)
-	} else {
-		h.logger.Info("update received", "body", string(body))
+		return err
 	}
 
-	// Always return 200 for now
-	c.Status(http.StatusOK)
+	// Composition root: core, adapters and the server are wired here only.
+	dispatcher := commands.NewDispatcher()
+	router := httpapi.NewRouter(logger)
+	telegram.NewWebhook(logger, cfg.TGSecret, dispatcher).Register(router)
+
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		logger.Info("listening", "addr", srv.Addr)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+		close(errCh)
+	}()
+
+	select {
+	case err := <-errCh:
+		return err // failed to start, e.g. port in use
+	case <-ctx.Done():
+	}
+
+	logger.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+	defer cancel()
+	return srv.Shutdown(shutdownCtx)
 }
