@@ -75,7 +75,7 @@ func (r Result) Total() int {
 func (r Result) Successes() int {
 	succ := 0
 	for i, v := range r.Rolled {
-		if !r.IsDropped(i) && r.Rolled[i] > 4 {
+		if !r.IsDropped(i) && v > 4 {
 			succ++
 		}
 	}
