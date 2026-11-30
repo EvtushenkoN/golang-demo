@@ -54,7 +54,7 @@ func formatRoll(notation string, r dice.Result) string {
 		}
 		parts[i] = s
 	}
-	return fmt.Sprintf("🎲 %s: %s = %d", strings.ToLower(notation), strings.Join(parts, ", "), r.Total())
+	return fmt.Sprintf("🎲 %s: %s = %d \n Успехов: %d", strings.ToLower(notation), strings.Join(parts, ", "), r.Total(), r.Successes())
 }
 
 // reply builds a single answer to the chat the message came from.

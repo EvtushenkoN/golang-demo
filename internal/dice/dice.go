@@ -71,6 +71,18 @@ func (r Result) Total() int {
 	return sum
 }
 
+// Reports number of successes (Shadowrun) rolled.
+func (r Result) Successes() int {
+	succ := 0
+	for i, v := range r.Rolled {
+		if !r.IsDropped(i) && r.Rolled[i] > 4 {
+			succ++
+		}
+	}
+	return succ
+}
+
+
 // Roll executes the spec. Order of operations: roll, explode, drop.
 func Roll(spec Spec) (Result, error) {
 	return roll(spec, rand.IntN)
