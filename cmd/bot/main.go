@@ -10,8 +10,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/EvtushenkoN/golang-demo/internal/commands"
 	"github.com/EvtushenkoN/golang-demo/internal/config"
 	"github.com/EvtushenkoN/golang-demo/internal/httpapi"
+	"github.com/EvtushenkoN/golang-demo/internal/telegram"
 )
 
 func main() {
@@ -27,12 +29,15 @@ func run(logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	cfg, err := config.Load() 
+	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
 
-	router := httpapi.NewRouter(logger, cfg.TGSecret)
+	// Composition root: core, adapters and the server are wired here only.
+	dispatcher := commands.NewDispatcher()
+	router := httpapi.NewRouter(logger)
+	telegram.NewWebhook(logger, cfg.TGSecret, dispatcher).Register(router)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -51,12 +56,12 @@ func run(logger *slog.Logger) error {
 
 	select {
 	case err := <-errCh:
-		return err 
+		return err // failed to start, e.g. port in use
 	case <-ctx.Done():
 	}
 
 	logger.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout) // [3]
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
 }
