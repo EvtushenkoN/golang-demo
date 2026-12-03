@@ -54,7 +54,7 @@ func toSendMessage(out message.Outgoing) (sendMessage, error) {
 		}
 		sm.MessageThreadID = MessageThreadID
 	}
-	return sm
+	return sm, nil
 }
 
 // displayName prefers the real name; username is optional in Telegram.
