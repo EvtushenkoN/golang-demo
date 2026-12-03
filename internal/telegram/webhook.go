@@ -56,11 +56,6 @@ func (wh *Webhook) handle(c *gin.Context) {
 		c.Status(http.StatusOK)
 		return
 	}
-	
-	if raw, ok := c.Get(gin.BodyBytesKey); ok { // временно, для отладки
-		wh.logger.Debug("raw update", "body", string(raw.([]byte)))
-	}
-
 
 	msg, ok := toIncoming(u)
 	if !ok {
@@ -68,6 +63,9 @@ func (wh *Webhook) handle(c *gin.Context) {
 		return
 	}
 	log := wh.logger.With("update_id", u.UpdateID, "chat_id", msg.Address.ChatID, "message_thread_id", msg.Address.MessageThreadID)
+	if raw, ok := c.Get(gin.BodyBytesKey); ok { // временно, для отладки
+		log.Debug("raw update", "body", string(raw.([]byte)))
+	}
 
 	// c.Request.Context(), not c: the core must not depend on gin.
 	replies, err := wh.handler.Handle(c.Request.Context(), msg)
