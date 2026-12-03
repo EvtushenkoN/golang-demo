@@ -22,7 +22,7 @@ func toIncoming(u Update) (message.Incoming, bool) {
 		Address: message.Address{
 			Platform: 			message.Telegram,
 			ChatID:   			strconv.FormatInt(m.Chat.ID, 10),
-			MessageThreadID:   	strconv.FormatInt(u.MessageThreadId, 10),
+			MessageThreadID:   	strconv.FormatInt(u.MessageThreadID, 10),
 			
 		},
 		From: message.User{
