@@ -17,14 +17,16 @@ func toIncoming(u Update) (message.Incoming, bool) {
 	if m == nil || m.Text == "" || m.From == nil || m.From.IsBot {
 		return message.Incoming{}, false
 	}
-	return message.Incoming{
-		ID: strconv.FormatInt(m.MessageID, 10),
-		Address: message.Address{
+	addr := message.Address{
 			Platform: 			message.Telegram,
 			ChatID:   			strconv.FormatInt(m.Chat.ID, 10),
-			MessageThreadID:   	strconv.FormatInt(u.MessageThreadID, 10),
-			
-		},
+		}
+	if m.IsTopicMessage {
+		addr.ThreadID = strconv.FormatInt(m.MessageThreadID, 10)
+	}
+	return message.Incoming{
+		ID: strconv.FormatInt(m.MessageID, 10),
+		Address: addr,
 		From: message.User{
 			ID:   strconv.FormatInt(m.From.ID, 10),
 			Name: displayName(*m.From),
@@ -40,12 +42,19 @@ func toSendMessage(out message.Outgoing) (sendMessage, error) {
 		return sendMessage{}, fmt.Errorf("not a telegram address: %q", out.Address.Platform)
 	}
 	chatID, err := strconv.ParseInt(out.Address.ChatID, 10, 64)
-	MessageThreadID, err := strconv.ParseInt(out.Address.MessageThreadID, 10, 64)
 
 	if err != nil {
 		return sendMessage{}, fmt.Errorf("bad chat id %q: %w", out.Address.ChatID, err)
 	}
-	return sendMessage{Method: "sendMessage", ChatID: chatID, MessageThreadID: MessageThreadID, Text: out.Text}, nil
+	sm := sendMessage{Method: "sendMessage", ChatID: chatID, Text: out.Text}, nil
+	if out.Address.MessageThreadID != "" {
+		MessageThreadID, err := strconv.ParseInt(out.Address.MessageThreadID, 10, 64)
+		if err != nil {
+			return sendMessage{}, fmt.Errorf("bad thread id %q: %w", out.Address.ChatID, out.Address.MessageThreadID, err)
+		}
+		sm.MessageThreadID = MessageThreadID
+	}
+	return sm
 }
 
 // displayName prefers the real name; username is optional in Telegram.

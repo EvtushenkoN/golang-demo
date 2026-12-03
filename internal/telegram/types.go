@@ -5,16 +5,17 @@ package telegram
 
 type Update struct {
 	UpdateID 		int64    	`json:"update_id"`
-	MessageThreadID	int64	 	`json:message_thread_id`
 	Message  		*Message 	`json:"message"` // nil for other update types (edits, callbacks...)
 }
 
 type Message struct {
-	MessageID int64  `json:"message_id"`
-	From      *User  `json:"from"` // nil for channel posts
-	Chat      Chat   `json:"chat"`
-	Date      int64  `json:"date"` // Unix seconds
-	Text      string `json:"text"`
+	MessageID 		int64  `json:"message_id"`
+	IsTopicMessage  bool   `json:"is_topic_message"`
+	MessageThreadID	int64	 	`json:message_thread_id`
+	From      		*User  `json:"from"` // nil for channel posts
+	Chat      		Chat   `json:"chat"`
+	Date      		int64  `json:"date"` // Unix seconds
+	Text      		string `json:"text"`
 }
 
 type User struct {
@@ -33,8 +34,8 @@ type Chat struct {
 // sendMessage is the method we return in the webhook response body.
 // https://core.telegram.org/bots/api#making-requests-when-getting-updates
 type sendMessage struct {
-	Method string `json:"method"` // always "sendMessage"
-	ChatID int64  `json:"chat_id"`
+	Method 			string `json:"method"` // always "sendMessage"
+	ChatID 			int64  `json:"chat_id"`
 	MessageThreadID int64 `json:"message_thread_id"`
-	Text   string `json:"text"`
+	Text   			string `json:"text"`
 }
