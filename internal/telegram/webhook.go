@@ -62,7 +62,7 @@ func (wh *Webhook) handle(c *gin.Context) {
 		c.Status(http.StatusOK) // not something we handle
 		return
 	}
-	log := wh.logger.With("update_id", u.UpdateID, "chat_id", msg.Address.ChatID)
+	log := wh.logger.With("update_id", u.UpdateID, "chat_id", msg.Address.ChatID, "message_thread_id", u.Address.MessageThreadID)
 
 	// c.Request.Context(), not c: the core must not depend on gin.
 	replies, err := wh.handler.Handle(c.Request.Context(), msg)
