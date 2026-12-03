@@ -86,5 +86,6 @@ func (wh *Webhook) handle(c *gin.Context) {
 		c.Status(http.StatusOK)
 		return
 	}
+	log.Info("Message passed")
 	c.JSON(http.StatusOK, body)
 }
