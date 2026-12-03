@@ -51,14 +51,25 @@ func (wh *Webhook) requireSecret(c *gin.Context) {
 // handle always answers 200: any other status makes Telegram redeliver the update.
 func (wh *Webhook) handle(c *gin.Context) {
 	var u Update
-	
+	/*
 	if err := c.ShouldBindJSON(&u); err != nil {
 		wh.logger.Warn("bad update", "err", err)
 		c.Status(http.StatusOK)
 		return
 	}
-	if raw, ok := c.Get(gin.BodyBytesKey); ok { // временно, для отладки
-		wh.logger.Info("raw update", "body", string(raw.([]byte)))
+	*/
+	raw, err := c.GetRawData()
+	if err != nil {
+		wh.logger.Warn("bad update", "err", err)
+		c.Status(http.StatusOK)
+		return 
+	}
+	wh.logger.Info("raw update", "body", string(raw)) // временно
+
+	if err := json.Unmarshal(raw, &u); err != nil {
+		wh.logger.Warn("bad update", "err", err)
+		c.Status(http.StatusOK)
+		return
 	}
 
 	msg, ok := toIncoming(u)
