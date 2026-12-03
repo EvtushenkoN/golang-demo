@@ -5,7 +5,6 @@ import (
 	"crypto/subtle"
 	"log/slog"
 	"net/http"
-	"encoding/json"
 
 	"github.com/gin-gonic/gin"
 
@@ -52,22 +51,8 @@ func (wh *Webhook) requireSecret(c *gin.Context) {
 // handle always answers 200: any other status makes Telegram redeliver the update.
 func (wh *Webhook) handle(c *gin.Context) {
 	var u Update
-	/*
+	
 	if err := c.ShouldBindJSON(&u); err != nil {
-		wh.logger.Warn("bad update", "err", err)
-		c.Status(http.StatusOK)
-		return
-	}
-	*/
-	raw, err := c.GetRawData()
-	if err != nil {
-		wh.logger.Warn("bad update", "err", err)
-		c.Status(http.StatusOK)
-		return 
-	}
-	wh.logger.Info("raw update", "body", string(raw)) // временно
-
-	if err := json.Unmarshal(raw, &u); err != nil {
 		wh.logger.Warn("bad update", "err", err)
 		c.Status(http.StatusOK)
 		return

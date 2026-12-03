@@ -11,7 +11,7 @@ type Update struct {
 type Message struct {
 	MessageID 		int64  `json:"message_id"`
 	IsTopicMessage  bool   `json:"is_topic_message"`
-	MessageThreadID	int64	 	`json:message_thread_id`
+	MessageThreadID	int64	 `json:"message_thread_id"`
 	From      		*User  `json:"from"` // nil for channel posts
 	Chat      		Chat   `json:"chat"`
 	Date      		int64  `json:"date"` // Unix seconds
