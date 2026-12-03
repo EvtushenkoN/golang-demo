@@ -21,9 +21,8 @@ func toIncoming(u Update) (message.Incoming, bool) {
 			Platform: 			message.Telegram,
 			ChatID:   			strconv.FormatInt(m.Chat.ID, 10),
 		}
-	if m.IsTopicMessage {
-		addr.MessageThreadID = strconv.FormatInt(m.MessageThreadID, 10)
-	}
+	addr.MessageThreadID = strconv.FormatInt(m.MessageThreadID, 10)
+
 	return message.Incoming{
 		ID: strconv.FormatInt(m.MessageID, 10),
 		Address: addr,
