@@ -56,6 +56,11 @@ func (wh *Webhook) handle(c *gin.Context) {
 		c.Status(http.StatusOK)
 		return
 	}
+	
+	if raw, ok := c.Get(gin.BodyBytesKey); ok { // временно, для отладки
+		wh.logger.Debug("raw update", "body", string(raw.([]byte)))
+	}
+
 
 	msg, ok := toIncoming(u)
 	if !ok {

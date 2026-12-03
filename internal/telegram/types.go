@@ -34,8 +34,8 @@ type Chat struct {
 // sendMessage is the method we return in the webhook response body.
 // https://core.telegram.org/bots/api#making-requests-when-getting-updates
 type sendMessage struct {
-	Method 			string `json:"method"` // always "sendMessage"
-	ChatID 			int64  `json:"chat_id"`
-	MessageThreadID int64 `json:"message_thread_id"`
-	Text   			string `json:"text"`
+	Method 			string 	`json:"method"` // always "sendMessage"
+	ChatID 			int64  	`json:"chat_id"`
+	MessageThreadID int64 	`json:"message_thread_id,omitempty"`
+	Text   			string 	`json:"text"`
 }
