@@ -31,10 +31,12 @@ func (h *handler) health(c *gin.Context) {
 func (h *handler) requestLogger(c *gin.Context) {
 	start := time.Now()
 	c.Next()
+	body, err := c.GetRawData()
 	h.logger.Info("http request",
 		"method", c.Request.Method,
 		"path", c.FullPath(),
 		"status", c.Writer.Status(),
 		"duration", time.Since(start),
+		"body", "raw", string(body),
 	)
 }
