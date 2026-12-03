@@ -7,8 +7,9 @@ type Platform string
 const Telegram Platform = "telegram"
 
 type Address struct {
-	Platform Platform
-	ChatID   string
+	Platform 			Platform
+	ChatID   			string
+	MessageThreadID 	string
 }
 
 type User struct {

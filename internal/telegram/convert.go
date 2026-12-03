@@ -20,8 +20,10 @@ func toIncoming(u Update) (message.Incoming, bool) {
 	return message.Incoming{
 		ID: strconv.FormatInt(m.MessageID, 10),
 		Address: message.Address{
-			Platform: message.Telegram,
-			ChatID:   strconv.FormatInt(m.Chat.ID, 10),
+			Platform: 			message.Telegram,
+			ChatID:   			strconv.FormatInt(m.Chat.ID, 10),
+			MessageThreadID:   	strconv.FormatInt(u.messageThreadId, 10),
+			
 		},
 		From: message.User{
 			ID:   strconv.FormatInt(m.From.ID, 10),
@@ -38,10 +40,12 @@ func toSendMessage(out message.Outgoing) (sendMessage, error) {
 		return sendMessage{}, fmt.Errorf("not a telegram address: %q", out.Address.Platform)
 	}
 	chatID, err := strconv.ParseInt(out.Address.ChatID, 10, 64)
+	MessageThreadID, err := strconv.ParseInt(out.Address.MessageThreadID, 10, 64)
+
 	if err != nil {
 		return sendMessage{}, fmt.Errorf("bad chat id %q: %w", out.Address.ChatID, err)
 	}
-	return sendMessage{Method: "sendMessage", ChatID: chatID, Text: out.Text}, nil
+	return sendMessage{Method: "sendMessage", ChatID: chatID, MessageThreadID: MessageThreadID, Text: out.Text}, nil
 }
 
 // displayName prefers the real name; username is optional in Telegram.

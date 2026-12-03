@@ -4,8 +4,9 @@ package telegram
 // https://core.telegram.org/bots/api#update
 
 type Update struct {
-	UpdateID int64    `json:"update_id"`
-	Message  *Message `json:"message"` // nil for other update types (edits, callbacks...)
+	UpdateID 		int64    	`json:"update_id"`
+	MessageThreadID	int64	 	`json:message_thread_id`
+	Message  		*Message 	`json:"message"` // nil for other update types (edits, callbacks...)
 }
 
 type Message struct {
@@ -34,5 +35,6 @@ type Chat struct {
 type sendMessage struct {
 	Method string `json:"method"` // always "sendMessage"
 	ChatID int64  `json:"chat_id"`
+	MessageThreadID int64 `json:"message_thread_id"`
 	Text   string `json:"text"`
 }
