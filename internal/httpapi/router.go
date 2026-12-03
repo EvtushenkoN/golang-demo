@@ -32,6 +32,9 @@ func (h *handler) requestLogger(c *gin.Context) {
 	start := time.Now()
 	c.Next()
 	body, err := c.GetRawData()
+	if err != nil {
+		return
+	}
 	h.logger.Info("http request",
 		"method", c.Request.Method,
 		"path", c.FullPath(),
