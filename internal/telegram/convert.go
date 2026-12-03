@@ -22,7 +22,7 @@ func toIncoming(u Update) (message.Incoming, bool) {
 			ChatID:   			strconv.FormatInt(m.Chat.ID, 10),
 		}
 	if m.IsTopicMessage {
-		addr.ThreadID = strconv.FormatInt(m.MessageThreadID, 10)
+		addr.MessageThreadID = strconv.FormatInt(m.MessageThreadID, 10)
 	}
 	return message.Incoming{
 		ID: strconv.FormatInt(m.MessageID, 10),
