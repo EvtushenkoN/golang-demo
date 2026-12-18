@@ -3,6 +3,7 @@ package gdocs
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/EvtushenkoN/golang-demo/internal/document"
 	"google.golang.org/api/docs/v1"
@@ -14,15 +15,14 @@ type Reader struct {
 }
 
 var headingLevels = map[string]int{
-	"HEADING_1":   1,
-	"HEADING_2":   2,
-	"HEADING_3":   3,
-	"HEADING_4":   4,
-	"HEADING_5":   5,
-	"HEADING_6":   6,
-	"SUBTITLE":    7,
-	"TITLE":       8,
-	"NORMAL_TEXT": 9,
+	"TITLE":     1,
+	"SUBTITLE":  2,
+	"HEADING_1": 3,
+	"HEADING_2": 4,
+	"HEADING_3": 5,
+	"HEADING_4": 6,
+	"HEADING_5": 7,
+	"HEADING_6": 8,
 }
 
 func NewReader(ctx context.Context) (*Reader, error) {
@@ -31,7 +31,7 @@ func NewReader(ctx context.Context) (*Reader, error) {
 		return nil, fmt.Errorf("create docs service: %w", err)
 	}
 
-	return &Reader{svc}, nil
+	return &Reader{service: svc}, nil
 }
 
 func (r *Reader) Read(ctx context.Context, docID string) (document.Document, error) {
@@ -39,40 +39,58 @@ func (r *Reader) Read(ctx context.Context, docID string) (document.Document, err
 	if err != nil {
 		return document.Document{}, fmt.Errorf("doc reading failed: %w", err)
 	}
-	doc := document.Document{Title: gdoc.Title, Sections: []document.Section{}}
+	if gdoc.Body == nil {
+		return document.Document{}, fmt.Errorf("document %q has no body", docID)
+	}
+
+	doc := document.Document{Title: gdoc.Title}
 
 	section := document.Section{Body: ""}
 
+	var body strings.Builder
+
+	flush := func() {
+		section.Body = strings.TrimSpace(body.String())
+		if section.Header != "" || section.Body != "" {
+			doc.Sections = append(doc.Sections, section)
+		}
+		body.Reset()
+	}
+
 	for _, elem := range gdoc.Body.Content {
-		if p := elem.Paragraph; p == nil {
+		if elem.Paragraph == nil {
 			continue
 		}
 
 		text := paragraphText(elem.Paragraph)
+		if text == "" {
+			continue
+		}
+
 		headingLevel, isHeading := headingLevel(elem.Paragraph)
 		if isHeading {
-			if section.Body != "" {
-				doc.Sections = append(doc.Sections, section)
-			}
+			flush()
 			section = document.Section{Level: headingLevel, Header: text}
-		} else {
-			section.Body += text + "\n"
+			continue
 		}
+
+		body.WriteString(text)
+		body.WriteString("\n")
 	}
 
-	doc.Sections = append(doc.Sections, section)
+	flush()
 
 	return doc, nil
 }
 
 func paragraphText(p *docs.Paragraph) string {
-	var text string
+	var sb strings.Builder
 	for _, elem := range p.Elements {
 		if elem.TextRun != nil {
-			text += elem.TextRun.Content
+			sb.WriteString(elem.TextRun.Content)
 		}
 	}
-	return text
+	return strings.TrimSpace(sb.String())
 }
 
 func headingLevel(p *docs.Paragraph) (int, bool) {
@@ -81,6 +99,6 @@ func headingLevel(p *docs.Paragraph) (int, bool) {
 	}
 
 	level, ok := headingLevels[p.ParagraphStyle.NamedStyleType]
-	ok = ok && level < 8
+
 	return level, ok
 }

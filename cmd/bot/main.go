@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/joho/godotenv"
 
 	"github.com/EvtushenkoN/golang-demo/internal/commands"
 	"github.com/EvtushenkoN/golang-demo/internal/config"
@@ -28,8 +31,10 @@ func run(logger *slog.Logger) error {
 	// Cancelled on Ctrl+C locally and on SIGTERM from Docker/Render.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-
-	cfg, err := config.Load()
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("load .env: %w", err)
+	}
+	cfg, err := config.LoadBot()
 	if err != nil {
 		return err
 	}
@@ -37,7 +42,7 @@ func run(logger *slog.Logger) error {
 	// Composition root: core, adapters and the server are wired here only.
 	dispatcher := commands.NewDispatcher()
 	router := httpapi.NewRouter(logger)
-	telegram.NewWebhook(logger, cfg.TGSecret, dispatcher).Register(router)
+	telegram.NewWebhook(logger, cfg.WebhookSecret, dispatcher).Register(router)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

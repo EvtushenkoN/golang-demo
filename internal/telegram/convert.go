@@ -18,14 +18,14 @@ func toIncoming(u Update) (message.Incoming, bool) {
 		return message.Incoming{}, false
 	}
 	addr := message.Address{
-			Platform: 			message.Telegram,
-			ChatID:   			strconv.FormatInt(m.Chat.ID, 10),
-		}
+		Platform: message.Telegram,
+		ChatID:   strconv.FormatInt(m.Chat.ID, 10),
+	}
 	if m.IsTopicMessage {
 		addr.MessageThreadID = strconv.FormatInt(m.MessageThreadID, 10)
 	}
 	return message.Incoming{
-		ID: strconv.FormatInt(m.MessageID, 10),
+		ID:      strconv.FormatInt(m.MessageID, 10),
 		Address: addr,
 		From: message.User{
 			ID:   strconv.FormatInt(m.From.ID, 10),
