@@ -35,6 +35,8 @@ func printDocDemo(ctx context.Context) {
 
 func printEmbedDemo(ctx context.Context) {
 	cfg := voyage.Config{}
+	fmt.Printf("Apikey: %s", os.Getenv("VOYAGE_API_KEY"))
 	voyage := voyage.NewClient(os.Getenv("VOYAGE_API_KEY"), cfg)
-	voyage.EmbedQuery(ctx, "тест")
+	_, err := voyage.EmbedQuery(ctx, "тест")
+	fmt.Println(err)
 }
