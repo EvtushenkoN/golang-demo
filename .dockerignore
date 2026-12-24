@@ -2,4 +2,4 @@
 .env
 compose.yaml
 *.md
- 
+ /secrets

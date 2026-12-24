@@ -4,39 +4,56 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strings"
-	"unicode/utf8"
 
-	"github.com/EvtushenkoN/golang-demo/internal/gdocs"
-	"github.com/EvtushenkoN/golang-demo/internal/voyage"
+	"github.com/EvtushenkoN/golang-demo/internal/adapters/gdocs"
+	"github.com/EvtushenkoN/golang-demo/internal/adapters/indexfile"
+	"github.com/EvtushenkoN/golang-demo/internal/adapters/voyage"
+	"github.com/EvtushenkoN/golang-demo/internal/knowledge"
 	"github.com/joho/godotenv"
 )
 
 func main() {
+	fmt.Println("Starting google doc import")
 	if err := godotenv.Load(); err != nil {
-		fmt.Println("Error loading .env file")
+		fmt.Println("Error loading .env file: %w", err)
 	}
 	ctx := context.Background()
-	//printDocDemo(ctx)
-	printEmbedDemo(ctx)
-}
 
-func printDocDemo(ctx context.Context) {
-	r, err := gdocs.NewReader(ctx)
+	fmt.Println("Creating reader")
+	reader, err := gdocs.NewReader(ctx)
 	if err != nil {
-		fmt.Println("Error connecting to google: ", err)
+		fmt.Println("Reader loading failed: %w", err)
+		return
 	}
-	doc, err := r.Read(ctx, os.Getenv("GDOC_ID"))
 
-	for _, s := range doc.Sections {
-		fmt.Printf("%s[%d] %s (%d симв.)\n", strings.Repeat("  ", s.Level), s.Level, s.Header, utf8.RuneCountInString(s.Body))
+	fmt.Println("Importing gdoc")
+	doc, err := reader.Read(ctx, os.Getenv("GDOC_ID"))
+	if err != nil {
+		fmt.Println("Gdoc importing failed: %w", err)
+		return
 	}
-}
 
-func printEmbedDemo(ctx context.Context) {
-	cfg := voyage.Config{}
-	fmt.Printf("Apikey: %s", os.Getenv("VOYAGE_API_KEY"))
-	voyage := voyage.NewClient(os.Getenv("VOYAGE_API_KEY"), cfg)
-	_, err := voyage.EmbedQuery(ctx, "тест")
-	fmt.Println(err)
+	fmt.Println("Parsing gdoc - splitting")
+
+	chunks, err := knowledge.Split(doc, 4000)
+	if err != nil {
+		fmt.Println("Splitting failed: %w", err)
+		return
+	}
+
+	fmt.Println("Parsing gdoc - embedding")
+	emb := voyage.NewClient(os.Getenv("VOYAGE_API_KEY"), voyage.Config{})
+
+	index, err := knowledge.Build(ctx, chunks, emb, doc.Title)
+
+	if err != nil {
+		fmt.Println("Building embedded index failed: %w", err)
+		return
+	}
+
+	fmt.Println("Saving index")
+	err = indexfile.Save(os.Getenv("INDEX_PATH"), index)
+	if err != nil {
+		fmt.Println("Saving index failed: %w", err)
+	}
 }

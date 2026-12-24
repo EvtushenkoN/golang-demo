@@ -50,7 +50,7 @@ func toSendMessage(out message.Outgoing) (sendMessage, error) {
 	if out.Address.MessageThreadID != "" {
 		MessageThreadID, err := strconv.ParseInt(out.Address.MessageThreadID, 10, 64)
 		if err != nil {
-			return sendMessage{}, fmt.Errorf("bad thread id %q: %s", out.Address.ChatID, out.Address.MessageThreadID, err)
+			return sendMessage{}, fmt.Errorf("bad thread id: %w", err)
 		}
 		sm.MessageThreadID = MessageThreadID
 	}

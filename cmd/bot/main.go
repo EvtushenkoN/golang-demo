@@ -13,10 +13,10 @@ import (
 
 	"github.com/joho/godotenv"
 
+	"github.com/EvtushenkoN/golang-demo/internal/adapters/httpapi"
+	"github.com/EvtushenkoN/golang-demo/internal/adapters/telegram"
 	"github.com/EvtushenkoN/golang-demo/internal/commands"
 	"github.com/EvtushenkoN/golang-demo/internal/config"
-	"github.com/EvtushenkoN/golang-demo/internal/httpapi"
-	"github.com/EvtushenkoN/golang-demo/internal/telegram"
 )
 
 func main() {

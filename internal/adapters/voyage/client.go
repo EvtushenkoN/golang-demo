@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/EvtushenkoN/golang-demo/internal/knowledge"
 )
 
 const embeddingsPath = "/v1/embeddings"
@@ -49,15 +51,13 @@ type embedRequest struct {
 
 type embedResponse struct {
 	Data []struct {
-		Embedding []float32 `json:"embedding"`
-		Index     int       `json:"index"`
+		Embedding knowledge.Vector `json:"embedding"`
+		Index     int              `json:"index"`
 	} `json:"data"`
 	Usage struct {
 		TotalTokens int `json:"total_tokens"`
 	} `json:"usage"`
 }
-
-type Vector []float32
 
 func NewClient(apiKey string, cfg Config) *Client {
 	if cfg.Timeout == 0 {
@@ -89,13 +89,33 @@ func NewClient(apiKey string, cfg Config) *Client {
 	}
 }
 
-func (c *Client) EmbedQuery(ctx context.Context, text string) (Vector, error) {
-	return c.embed(ctx, []string{text}, inputQuery)
+func (c *Client) EmbedDocuments(ctx context.Context, texts []string) ([]knowledge.Vector, error) {
+	vectors, err := c.embed(ctx, texts, inputQuery)
+	if err != nil {
+		return []knowledge.Vector{}, err
+	}
+	if len(vectors) == 0 {
+		return []knowledge.Vector{}, fmt.Errorf("no embed vectors returned")
+	}
+
+	return vectors, err
 }
 
-func (c *Client) embed(ctx context.Context, texts []string, t inputType) (Vector, error) {
+func (c *Client) EmbedQuery(ctx context.Context, text string) (knowledge.Vector, error) {
+	vectors, err := c.embed(ctx, []string{text}, inputQuery)
+	if err != nil {
+		return knowledge.Vector{}, err
+	}
+	if len(vectors) == 0 {
+		return knowledge.Vector{}, fmt.Errorf("no embed vectors returned")
+	}
+
+	return vectors[0], err
+}
+
+func (c *Client) embed(ctx context.Context, texts []string, t inputType) ([]knowledge.Vector, error) {
 	if len(texts) == 0 {
-		return Vector{}, fmt.Errorf("Empty text in embed")
+		return []knowledge.Vector{}, fmt.Errorf("Empty text in embed")
 	}
 
 	body, err := json.Marshal(embedRequest{
@@ -107,30 +127,37 @@ func (c *Client) embed(ctx context.Context, texts []string, t inputType) (Vector
 	})
 
 	if err != nil {
-		return Vector{}, fmt.Errorf("incorrect body values passed to client: %w", err)
+		return []knowledge.Vector{}, fmt.Errorf("incorrect body values passed to client: %w", err)
 	}
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+embeddingsPath, bytes.NewReader(body))
 
 	if err != nil {
-		return Vector{}, fmt.Errorf("incorrect request values passed to client: %w", err)
+		return []knowledge.Vector{}, fmt.Errorf("incorrect request values passed to client: %w", err)
 	}
 	request.Header.Add("Authorization", "Bearer "+c.apiKey)
 	request.Header.Add("Content-Type", "application/json")
 
 	response, err := c.client.Do(request)
 	if err != nil {
-		return Vector{}, fmt.Errorf("voyage error on send request: %w", err)
+		return []knowledge.Vector{}, fmt.Errorf("voyage error on send request: %w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return Vector{}, fmt.Errorf("unexpected status: %w", response.Status)
+		fmt.Printf("Reques: %v", request)
+		return []knowledge.Vector{}, fmt.Errorf("unexpected status: %s body: ", response.Status)
 	}
 
 	var decodedResponse embedResponse
 	json.NewDecoder(response.Body).Decode(&decodedResponse)
 
-	fmt.Printf("%+v\n", decodedResponse)
-
-	return decodedResponse.Data[0].Embedding, nil
+	vectors := make([]knowledge.Vector, len(decodedResponse.Data))
+	for i, v := range decodedResponse.Data {
+		vectors[i] = v.Embedding
+	}
+	return vectors, nil
 }
+
+func (c *Client) Model() string { return c.model }
+
+func (c *Client) Dims() int { return c.dims }

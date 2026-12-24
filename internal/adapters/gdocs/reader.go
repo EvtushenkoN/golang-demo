@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/EvtushenkoN/golang-demo/internal/document"
+	"github.com/EvtushenkoN/golang-demo/internal/knowledge"
 	"google.golang.org/api/docs/v1"
 	"google.golang.org/api/option"
 )
@@ -34,18 +34,18 @@ func NewReader(ctx context.Context) (*Reader, error) {
 	return &Reader{service: svc}, nil
 }
 
-func (r *Reader) Read(ctx context.Context, docID string) (document.Document, error) {
+func (r *Reader) Read(ctx context.Context, docID string) (knowledge.Document, error) {
 	gdoc, err := r.service.Documents.Get(docID).Context(ctx).Do()
 	if err != nil {
-		return document.Document{}, fmt.Errorf("doc reading failed: %w", err)
+		return knowledge.Document{}, fmt.Errorf("doc reading failed: %w", err)
 	}
 	if gdoc.Body == nil {
-		return document.Document{}, fmt.Errorf("document %q has no body", docID)
+		return knowledge.Document{}, fmt.Errorf("document %q has no body", docID)
 	}
 
-	doc := document.Document{Title: gdoc.Title}
+	doc := knowledge.Document{Title: gdoc.Title}
 
-	section := document.Section{Body: ""}
+	section := knowledge.Section{Body: ""}
 
 	var body strings.Builder
 
@@ -70,7 +70,7 @@ func (r *Reader) Read(ctx context.Context, docID string) (document.Document, err
 		headingLevel, isHeading := headingLevel(elem.Paragraph)
 		if isHeading {
 			flush()
-			section = document.Section{Level: headingLevel, Header: text}
+			section = knowledge.Section{Level: headingLevel, Header: text}
 			continue
 		}
 
