@@ -22,11 +22,11 @@ func matrixHandler(s Searcher) HandlerFunc {
 			return nil, fmt.Errorf("matrix: %w", err)
 		}
 
-		s := "Релевантные статьи:"
+		s := "Релевантные статьи:\n"
 		for _, hit := range hits {
 			s += hit.Path[len(hit.Path)-1] + "(" + strconv.FormatFloat(float64(hit.Score), 'f', -1, 32) + ")\n"
 		}
 
-		return reply(msg, "Релевантные статьи :\n"+s), nil
+		return reply(msg, s), nil
 	}
 }
