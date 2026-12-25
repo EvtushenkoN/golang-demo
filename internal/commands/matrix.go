@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/EvtushenkoN/golang-demo/internal/message"
@@ -16,11 +17,16 @@ func matrixHandler(s Searcher) HandlerFunc {
 		if question == "" {
 			return reply(msg, "Задай вопрос: /matrix кто такие Ржавые клинки"), nil
 		}
-		hits, err := s.Find(ctx, question, 1)
+		hits, err := s.Find(ctx, question, 2)
 		if err != nil {
 			return nil, fmt.Errorf("matrix: %w", err)
 		}
 
-		return reply(msg, "Путь к релевантному блоку :"+strings.Join(hits[0].Entry.Chunk.Path, ">")), nil
+		s := "Релевантные статьи:"
+		for _, hit := range hits {
+			s += hit.Path[len(hit.Path)-1] + "(" + strconv.FormatFloat(float64(hit.Score), 'f', -1, 32) + ")\n"
+		}
+
+		return reply(msg, "Релевантные статьи :\n"+s), nil
 	}
 }
