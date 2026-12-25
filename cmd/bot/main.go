@@ -14,9 +14,12 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/EvtushenkoN/golang-demo/internal/adapters/httpapi"
+	"github.com/EvtushenkoN/golang-demo/internal/adapters/indexfile"
 	"github.com/EvtushenkoN/golang-demo/internal/adapters/telegram"
+	"github.com/EvtushenkoN/golang-demo/internal/adapters/voyage"
 	"github.com/EvtushenkoN/golang-demo/internal/commands"
 	"github.com/EvtushenkoN/golang-demo/internal/config"
+	"github.com/EvtushenkoN/golang-demo/internal/knowledge"
 )
 
 func main() {
@@ -40,7 +43,24 @@ func run(logger *slog.Logger) error {
 	}
 
 	// Composition root: core, adapters and the server are wired here only.
-	dispatcher := commands.NewDispatcher()
+	emb := voyage.NewClient(cfg.Voyage.APIKey, voyage.Config{
+		BaseURL: cfg.Voyage.BaseURL,
+		Model:   cfg.Voyage.Model,
+		Dims:    cfg.Voyage.Dims,
+		Timeout: cfg.Voyage.Timeout,
+	})
+	store, err := indexfile.Open(cfg.IndexPath)
+	if err != nil {
+		return fmt.Errorf("open index: %w", err)
+	}
+	if store.Model() != emb.Model() || store.Dims() != emb.Dims() {
+		return fmt.Errorf("index built with %s/%d, embedder is %s/%d: rebuild the index",
+			store.Model(), store.Dims(), emb.Model(), emb.Dims())
+	}
+	logger.Info("index loaded", "entries", store.Len(), "model", store.Model())
+
+	searcher := knowledge.NewSearcher(emb, store)
+	dispatcher := commands.NewDispatcher(searcher)
 	router := httpapi.NewRouter(logger)
 	telegram.NewWebhook(logger, cfg.WebhookSecret, dispatcher).Register(router)
 

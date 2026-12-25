@@ -9,3 +9,7 @@ type Embedder interface {
 	Model() string
 	Dims() int
 }
+
+type Store interface {
+	Search(ctx context.Context, query Vector, k int) ([]Hit, error)
+}

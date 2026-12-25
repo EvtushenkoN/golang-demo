@@ -32,6 +32,11 @@ type Entry struct {
 	Embedding Vector `json:"embedding"`
 }
 
+type Hit struct {
+	Entry
+	Score float32
+}
+
 // Index is the searchable knowledge base, stored as index.json.
 type Index struct {
 	Model     string    `json:"model"` // embedding model the vectors were built with

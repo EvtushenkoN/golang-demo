@@ -1,8 +1,10 @@
 package commands
 
 import (
-	"strings"
 	"context"
+	"strings"
+
+	"github.com/EvtushenkoN/golang-demo/internal/knowledge"
 	"github.com/EvtushenkoN/golang-demo/internal/message"
 )
 
@@ -11,12 +13,24 @@ type Command struct {
 	Args []string // ["4d6dl1"]
 }
 
+type Searcher interface {
+	Find(ctx context.Context, question string, k int) ([]knowledge.Hit, error)
+}
+
 type HandlerFunc func(ctx context.Context, msg message.Incoming, args []string) ([]message.Outgoing, error)
 
 type Dispatcher struct {
 	handlers map[string]HandlerFunc
 }
 
+func NewDispatcher(s Searcher) *Dispatcher {
+	return &Dispatcher{
+		handlers: map[string]HandlerFunc{
+			"roll":   rollHandler,
+			"matrix": matrixHandler(s),
+		},
+	}
+}
 
 func ParseCommand(text string) (Command, bool) {
 	words := strings.Fields(text)
@@ -37,15 +51,6 @@ func ParseCommand(text string) (Command, bool) {
 		Name: strings.ToLower(name),
 		Args: words[1:],
 	}, true
-}
-
-
-func NewDispatcher() *Dispatcher {
-	return &Dispatcher{
-		handlers: map[string]HandlerFunc{
-			"roll": rollHandler,
-		},
-	}
 }
 
 func (d *Dispatcher) Handle(ctx context.Context, msg message.Incoming) ([]message.Outgoing, error) {
