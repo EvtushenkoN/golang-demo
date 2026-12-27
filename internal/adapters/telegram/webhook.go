@@ -5,13 +5,23 @@ import (
 	"crypto/subtle"
 	"log/slog"
 	"net/http"
+	"time"
+
+	"sync"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/EvtushenkoN/golang-demo/internal/message"
 )
 
-const secretHeader = "X-Telegram-Bot-Api-Secret-Token"
+const (
+	secretHeader   = "X-Telegram-Bot-Api-Secret-Token"
+	processTimeout = 60 * time.Second // one update: search + LLM + send
+	sendTimeout    = 10 * time.Second // error reply after the main context expired
+
+	errorText = "Что-то пошло не так, попробуй ещё раз."
+	busyText  = "Матрица перегружена, попробуй через минуту."
+)
 
 // Handler is what the webhook needs from the core. It is declared here,
 // on the consumer side, so commands.Dispatcher satisfies it without
@@ -27,10 +37,20 @@ type Webhook struct {
 	logger  *slog.Logger
 	secret  string
 	handler Handler
+	client  *Client
+
+	sem chan struct{}  // limits updates processed at the same time
+	wg  sync.WaitGroup // tracks goroutines for graceful shutdown
 }
 
-func NewWebhook(logger *slog.Logger, secret string, handler Handler) *Webhook {
-	return &Webhook{logger: logger, secret: secret, handler: handler}
+func NewWebhook(logger *slog.Logger, secret string, handler Handler, client *Client, maxConcurrent int) *Webhook {
+	return &Webhook{
+		logger:  logger,
+		secret:  secret,
+		handler: handler,
+		client:  client,
+		sem:     make(chan struct{}, maxConcurrent),
+	}
 }
 
 // Register mounts the webhook on a gin engine or route group.
@@ -51,7 +71,7 @@ func (wh *Webhook) requireSecret(c *gin.Context) {
 // handle always answers 200: any other status makes Telegram redeliver the update.
 func (wh *Webhook) handle(c *gin.Context) {
 	var u Update
-	
+
 	if err := c.ShouldBindJSON(&u); err != nil {
 		wh.logger.Warn("bad update", "err", err)
 		c.Status(http.StatusOK)
@@ -75,18 +95,106 @@ func (wh *Webhook) handle(c *gin.Context) {
 		c.Status(http.StatusOK)
 		return
 	}
-	if len(replies) > 1 {
-		// A webhook response carries one method call. More replies will
-		// need telegram.Client.SendMessage.
-		log.Warn("extra replies dropped", "count", len(replies)-1)
+
+	select {
+	case wh.sem <- struct{}{}:
+	default:
+		log.Warn("busy, update rejected", "slots", cap(wh.sem))
+		wh.replyInBody(c, log, message.Outgoing{Address: msg.Address, Text: busyText})
+		return
 	}
 
-	body, err := toSendMessage(replies[0])
+	// msg is a value copy: the goroutine must not touch c, gin reuses it.
+	wh.wg.Add(1)
+	go wh.process(log, msg)
+
+	c.Status(http.StatusOK)
+
+}
+
+// process runs in its own goroutine: calls the core and sends the replies.
+func (wh *Webhook) process(log *slog.Logger, msg message.Incoming) {
+	defer wh.wg.Done()
+	defer func() { <-wh.sem }() // free the slot
+
+	defer func() {
+		if r := recover(); r != nil {
+			log.Error("panic while processing update", "panic", r)
+			wh.sendError(log, msg.Address)
+		}
+	}()
+
+	// Not the request context: it is cancelled as soon as handle returns.
+	ctx, cancel := context.WithTimeout(context.Background(), processTimeout)
+	defer cancel()
+
+	if err := wh.sendAction(ctx, msg.Address, "typing"); err != nil {
+		log.Debug("chat action failed", "err", err) // cosmetic, not worth an error
+	}
+
+	replies, err := wh.handler.Handle(ctx, msg)
+	if err != nil {
+		log.Error("handle message", "err", err)
+		wh.sendError(log, msg.Address)
+		return
+	}
+
+	for _, out := range replies {
+		if err := wh.send(ctx, out); err != nil {
+			log.Error("send reply", "err", err)
+			return
+		}
+	}
+	log.Info("update processed", "replies", len(replies))
+}
+
+// sendError uses a fresh context: the main one may have already timed out.
+func (wh *Webhook) sendError(log *slog.Logger, addr message.Address) {
+	ctx, cancel := context.WithTimeout(context.Background(), sendTimeout)
+	defer cancel()
+	if err := wh.send(ctx, message.Outgoing{Address: addr, Text: errorText}); err != nil {
+		log.Error("send error reply", "err", err)
+	}
+}
+
+func (wh *Webhook) send(ctx context.Context, out message.Outgoing) error {
+	chatID, threadID, err := parseAddress(out.Address)
+	if err != nil {
+		return err
+	}
+	return wh.client.SendMessage(ctx, chatID, threadID, out.Text)
+}
+
+func (wh *Webhook) sendAction(ctx context.Context, addr message.Address, action string) error {
+	chatID, threadID, err := parseAddress(addr)
+	if err != nil {
+		return err
+	}
+	return wh.client.SendChatAction(ctx, chatID, threadID, action)
+}
+
+func (wh *Webhook) replyInBody(c *gin.Context, log *slog.Logger, out message.Outgoing) {
+	body, err := toSendMessage(out)
 	if err != nil {
 		log.Error("build reply", "err", err)
 		c.Status(http.StatusOK)
 		return
 	}
-	log.Info("Message passed")
 	c.JSON(http.StatusOK, body)
+}
+
+// Wait waits for updates still being processed, but no longer than ctx allows.
+// Call it after the HTTP server has stopped accepting requests.
+func (wh *Webhook) Wait(ctx context.Context) error {
+	done := make(chan struct{})
+	go func() {
+		wh.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }

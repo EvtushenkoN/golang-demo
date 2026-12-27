@@ -15,6 +15,8 @@ type BotConfig struct {
 	ShutdownTimeout time.Duration
 	IndexPath       string
 	Voyage          Voyage
+	TelegramToken	string
+	MaxConcurrent	int
 }
 
 // Telegram secret_token: 1-256 chars of A-Z a-z 0-9 _ -
@@ -29,6 +31,8 @@ func LoadBot() (BotConfig, error) {
 		ShutdownTimeout: e.duration("SHUTDOWN_TIMEOUT", 10*time.Second),
 		IndexPath:       e.str("INDEX_PATH", "data/index.json"),
 		Voyage:          loadVoyage(e),
+		TelegramToken:   e.required("TG_TOKEN"),
+		MaxConcurrent:   e.intRange("MAX_CONCURRENT", 5, 1, 50),
 	}
 
 	// Empty is already reported by required; check the format only when set.

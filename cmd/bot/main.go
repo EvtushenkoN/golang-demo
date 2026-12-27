@@ -61,8 +61,11 @@ func run(logger *slog.Logger) error {
 
 	searcher := knowledge.NewSearcher(emb, store)
 	dispatcher := commands.NewDispatcher(searcher)
+
 	router := httpapi.NewRouter(logger)
-	telegram.NewWebhook(logger, cfg.WebhookSecret, dispatcher).Register(router)
+	tgClient := telegram.NewClient(cfg.TelegramToken)
+	webhook := telegram.NewWebhook(logger, cfg.WebhookSecret, dispatcher, tgClient, cfg.MaxConcurrent)
+	webhook.Register(router)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -88,5 +91,12 @@ func run(logger *slog.Logger) error {
 	logger.Info("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
-	return srv.Shutdown(shutdownCtx)
+
+	if err := srv.Shutdown(shutdownCtx); err != nil { // 1. stop accepting requests
+		return err
+	}
+	if err := webhook.Wait(shutdownCtx); err != nil { // 2. let in-flight updates finish
+		logger.Warn("updates still running at shutdown", "err", err)
+	}
+	return nil
 }

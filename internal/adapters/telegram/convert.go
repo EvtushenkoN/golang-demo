@@ -36,6 +36,24 @@ func toIncoming(u Update) (message.Incoming, bool) {
 	}, true
 }
 
+// parseAddress turns an internal address back into Telegram ids.
+func parseAddress(a message.Address) (chatID, threadID int64, err error) {
+	if a.Platform != message.Telegram {
+		return 0, 0, fmt.Errorf("not a telegram address: %q", a.Platform)
+	}
+	chatID, err = strconv.ParseInt(a.ChatID, 10, 64)
+	if err != nil {
+		return 0, 0, fmt.Errorf("bad chat id %q: %w", a.ChatID, err)
+	}
+	if a.MessageThreadID != "" {
+		threadID, err = strconv.ParseInt(a.MessageThreadID, 10, 64)
+		if err != nil {
+			return 0, 0, fmt.Errorf("bad thread id %q: %w", a.MessageThreadID, err)
+		}
+	}
+	return chatID, threadID, nil
+}
+
 // toSendMessage translates an internal reply into a Telegram method call.
 func toSendMessage(out message.Outgoing) (sendMessage, error) {
 	if out.Address.Platform != message.Telegram {
