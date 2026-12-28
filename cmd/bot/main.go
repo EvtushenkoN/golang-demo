@@ -13,6 +13,7 @@ import (
 
 	"github.com/joho/godotenv"
 
+	"github.com/EvtushenkoN/golang-demo/internal/adapters/claude"
 	"github.com/EvtushenkoN/golang-demo/internal/adapters/httpapi"
 	"github.com/EvtushenkoN/golang-demo/internal/adapters/indexfile"
 	"github.com/EvtushenkoN/golang-demo/internal/adapters/telegram"
@@ -60,7 +61,12 @@ func run(logger *slog.Logger) error {
 	logger.Info("index loaded", "entries", store.Len(), "model", store.Model())
 
 	searcher := knowledge.NewSearcher(emb, store)
-	dispatcher := commands.NewDispatcher(searcher)
+	generator := claude.NewClient(cfg.Claude.APIKey, claude.Config{
+		Model:     cfg.Claude.Model,
+		MaxTokens: cfg.Claude.MaxTokens,
+	})
+	answerer := knowledge.NewAnswerer(searcher, generator, cfg.Matrix.SelectHits, cfg.Matrix.MinScore)
+	dispatcher := commands.NewDispatcher(answerer)
 
 	router := httpapi.NewRouter(logger)
 	tgClient := telegram.NewClient(cfg.TelegramToken)

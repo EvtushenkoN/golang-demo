@@ -13,3 +13,7 @@ type Embedder interface {
 type Store interface {
 	Search(ctx context.Context, query Vector, k int) ([]Hit, error)
 }
+
+type Generator interface {
+	Generate(ctx context.Context, systemPrompt, userPrompt string) (string, error)
+}
