@@ -85,17 +85,6 @@ func (wh *Webhook) handle(c *gin.Context) {
 	}
 	log := wh.logger.With("update_id", u.UpdateID, "chat_id", msg.Address.ChatID, "message_thread_id", msg.Address.MessageThreadID)
 
-	// c.Request.Context(), not c: the core must not depend on gin.
-	replies, err := wh.handler.Handle(c.Request.Context(), msg)
-	if err != nil {
-		log.Error("handle message", "err", err)
-		replies = []message.Outgoing{{Address: msg.Address, Text: "Что-то пошло не так, попробуй ещё раз."}}
-	}
-	if len(replies) == 0 {
-		c.Status(http.StatusOK)
-		return
-	}
-
 	select {
 	case wh.sem <- struct{}{}:
 	default:
